@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chain-of-Thought Prompting — Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f7f5ef; --card:#ffffff; --ink:#1b1d24; --muted:#6b7280; --faint:#9aa0ab;
+  --line:#e7e3d9;
+  --blue:#2f6fed; --blue-bg:#e5edfd; --blue-bd:#b8ccf7;
+  --rose:#d33a5c; --rose-bg:#fce4ea; --rose-bd:#f3b8c6;
+  --green:#1f9d55; --green-bg:#dcf3e4; --green-bd:#a9dcbb;
+  --amber:#c77d16;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:
+    radial-gradient(900px 500px at 90% -10%, rgba(47,111,237,.05), transparent 60%),
+    radial-gradient(800px 500px at -5% 110%, rgba(31,157,85,.05), transparent 60%),
+    var(--paper);
+  color:var(--ink); font-family:Inter,system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased; line-height:1.5;
+}
+.mono{font-family:"IBM Plex Mono",monospace}
+h1,h2{font-family:"Fraunces",Georgia,serif; font-weight:600; letter-spacing:-.01em}
+
+.top{max-width:1180px; margin:0 auto; padding:26px 28px 10px}
+.top h1{font-size:27px; margin:0 0 4px}
+.top .sub{color:var(--muted); font-size:14px}
+.top .sub a{color:var(--blue); text-decoration:none}
+.badge{display:inline-flex; align-items:center; gap:7px; margin-top:12px;
+  font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted);
+  background:var(--card); border:1px solid var(--line); border-radius:20px; padding:5px 12px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.badge.mock .dot{background:var(--amber)}
+.mocknote{max-width:1180px;margin:10px auto 0;padding:0 28px}
+.mocknote .inner{background:#fff7e6;border:1px solid #f0d9a6;color:#8a6412;
+  border-radius:10px;padding:10px 14px;font-size:13px;display:none}
+.mocknote .inner.show{display:block}
+
+/* controls */
+.controls{max-width:1180px;margin:18px auto 0;padding:0 28px}
+.askrow{display:flex;gap:10px;flex-wrap:wrap}
+.askrow input{flex:1;min-width:260px;padding:13px 15px;border:1px solid var(--line);
+  border-radius:11px;background:var(--card);font-size:15px;color:var(--ink);font-family:Inter}
+.askrow input:focus{outline:none;border-color:var(--blue)}
+.askrow button{padding:13px 22px;border:none;border-radius:11px;cursor:pointer;
+  background:var(--ink);color:#fff;font-weight:600;font-size:15px;font-family:Inter}
+.askrow button:disabled{opacity:.45;cursor:not-allowed}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.chips button{font-size:12.5px;padding:6px 11px;border:1px solid var(--line);
+  background:var(--card);border-radius:8px;color:var(--muted);cursor:pointer;
+  max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips button:hover{border-color:var(--blue);color:var(--ink)}
+
+/* comparison */
+.grid{max-width:1180px;margin:22px auto 0;padding:0 28px;display:grid;
+  grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;
+  overflow:hidden;display:flex;flex-direction:column}
+.phead{padding:14px 18px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.phead .kind{font-family:"Fraunces",serif;font-size:16px;font-weight:600}
+.phead .pill{font-family:"IBM Plex Mono",monospace;font-size:10.5px;padding:3px 8px;border-radius:20px}
+.panel.standard .phead{background:linear-gradient(0deg,transparent,rgba(211,58,92,.05))}
+.panel.cot .phead{background:linear-gradient(0deg,transparent,rgba(31,157,85,.05))}
+.panel.standard .pill{background:var(--rose-bg);color:var(--rose);border:1px solid var(--rose-bd)}
+.panel.cot .pill{background:var(--green-bg);color:var(--green);border:1px solid var(--green-bd)}
+.pbody{padding:16px 18px;display:flex;flex-direction:column;gap:12px;flex:1}
+
+.exwrap{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.exwrap summary{cursor:pointer;padding:9px 12px;font-size:12.5px;color:var(--muted);
+  list-style:none;display:flex;justify-content:space-between;align-items:center;user-select:none}
+.exwrap summary::-webkit-details-marker{display:none}
+.exwrap[open] summary{border-bottom:1px solid var(--line)}
+.exbody{padding:11px 12px;font-family:"IBM Plex Mono",monospace;font-size:11.5px;
+  color:var(--muted);max-height:180px;overflow:auto;white-space:pre-wrap;line-height:1.55}
+.exbody .q{color:var(--ink)}
+.exbody .rsn{background:var(--green-bg);border-radius:3px;padding:0 2px}
+.exbody .ans{background:var(--rose-bg);border-radius:3px;padding:0 2px}
+
+.qbox{background:var(--blue-bg);border:1px solid var(--blue-bd);border-radius:10px;
+  padding:11px 13px;font-size:14px}
+.qbox .lab{font-family:"IBM Plex Mono",monospace;font-size:10px;color:var(--blue);
+  text-transform:uppercase;letter-spacing:.12em;margin-bottom:4px}
+
+.outlab{font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--faint)}
+.out{min-height:64px;border-radius:10px;padding:12px 13px;font-size:14px;
+  font-family:"IBM Plex Mono",monospace;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.panel.standard .out{background:var(--rose-bg);border:1px solid var(--rose-bd)}
+.panel.cot .out{background:var(--green-bg);border:1px solid var(--green-bd)}
+.out .caret{display:inline-block;width:7px;height:15px;background:currentColor;
+  opacity:.55;animation:blink 1s step-start infinite;vertical-align:-2px;margin-left:1px}
+@keyframes blink{50%{opacity:0}}
+.out.waiting{color:var(--faint);font-style:italic}
+
+.ansrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto}
+.ansval{font-family:"IBM Plex Mono",monospace;font-size:15px;font-weight:500}
+.ansval .n{font-size:22px}
+.tag{font-family:"IBM Plex Mono",monospace;font-size:12px;padding:4px 10px;border-radius:20px;font-weight:500}
+.tag.ok{background:var(--green-bg);color:var(--green);border:1px solid var(--green-bd)}
+.tag.no{background:var(--rose-bg);color:var(--rose);border:1px solid var(--rose-bd)}
+.tag.meta{background:transparent;color:var(--faint);border:1px solid var(--line)}
+
+/* verdict */
+.verdict{max-width:1180px;margin:20px auto 40px;padding:0 28px}
+.verdict .inner{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:16px 20px;display:none;align-items:center;gap:18px;flex-wrap:wrap}
+.verdict .inner.show{display:flex}
+.verdict .headline{font-family:"Fraunces",serif;font-size:17px}
+.verdict .gt{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--muted)}
+.verdict .cmp{display:flex;gap:22px;flex-wrap:wrap;margin-left:auto}
+.verdict .cmp div{font-size:13.5px}
+.verdict .cmp b{font-family:"IBM Plex Mono",monospace}
+.foot{max-width:1180px;margin:0 auto 40px;padding:0 28px;color:var(--faint);font-size:12.5px}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <h1>Chain-of-Thought Prompting Elicits Reasoning</h1>
+  <div class="sub">the same model, prompted two ways · <a href="https://arxiv.org/abs/2201.11903" target="_blank">Wei et al., 2022</a></div>
+  <div class="badge" id="model-badge"><span class="dot"></span><span id="badge-text">connecting…</span></div>
+</div>
+<div class="mocknote"><div class="inner" id="mocknote">
+  <b>Mock mode.</b> No API key detected, so responses are canned for demo purposes and don't actually reason about your problem.
+  Set <span class="mono">LLM_API_KEY</span> (see README) and restart to use a real model.
+</div></div>
+
+<div class="controls">
+  <div class="askrow">
+    <input id="q" type="text" placeholder="Type a reasoning problem…" />
+    <button id="run">Run comparison</button>
+  </div>
+  <div class="chips" id="demos"></div>
+</div>
+
+<div class="grid">
+  <section class="panel standard" id="p-standard">
+    <div class="phead"><span class="kind">Standard Prompting</span><span class="pill" id="pill-standard">answer only</span></div>
+    <div class="pbody">
+      <details class="exwrap"><summary><span>Few-shot prompt <span id="ns-standard"></span></span><span>▾</span></summary>
+        <div class="exbody" id="ex-standard"></div></details>
+      <div class="qbox"><div class="lab">Your question</div><div id="q-standard">—</div></div>
+      <div class="outlab">Model output</div>
+      <div class="out waiting" id="out-standard">waiting…</div>
+      <div class="ansrow">
+        <div class="ansval" id="ans-standard"></div>
+        <div id="tag-standard"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel cot" id="p-cot">
+    <div class="phead"><span class="kind">Chain-of-Thought Prompting</span><span class="pill" id="pill-cot">shows reasoning</span></div>
+    <div class="pbody">
+      <details class="exwrap"><summary><span>Few-shot prompt <span id="ns-cot"></span></span><span>▾</span></summary>
+        <div class="exbody" id="ex-cot"></div></details>
+      <div class="qbox"><div class="lab">Your question</div><div id="q-cot">—</div></div>
+      <div class="outlab">Model output</div>
+      <div class="out waiting" id="out-cot">waiting…</div>
+      <div class="ansrow">
+        <div class="ansval" id="ans-cot"></div>
+        <div id="tag-cot"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="verdict"><div class="inner" id="verdict">
+  <div class="headline" id="v-headline"></div>
+  <div class="gt" id="v-gt"></div>
+  <div class="cmp" id="v-cmp"></div>
+</div></div>
+
+<div class="foot">
+  The only difference between the two panels is the few-shot examples: the left shows the model
+  question→answer pairs; the right shows question→<em>reasoning</em>→answer. Everything else — model,
+  temperature, your question — is identical. That is the paper's whole point.
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let running = false, es = null;
+
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* load config + exemplars + demos */
+fetch('/config').then(r=>r.json()).then(c=>{
+  const b=$('model-badge'), t=$('badge-text');
+  if(c.mock){ b.classList.add('mock'); t.textContent='mock mode · no API key';
+    $('mocknote').classList.add('show'); }
+  else { t.textContent=c.model; }
+  $('ns-standard').textContent='('+c.n_shots+' examples)';
+  $('ns-cot').textContent='('+c.n_shots+' examples)';
+}).catch(()=>{ $('badge-text').textContent='server offline'; });
+
+fetch('/exemplars').then(r=>r.json()).then(e=>{
+  $('ex-standard').innerHTML = e.standard.map(x=>
+    `<span class="q">Q: ${esc(x.q)}</span>\nA: <span class="ans">${esc(x.a)}</span>`).join('\n\n');
+  $('ex-cot').innerHTML = e.cot.map(x=>{
+    const a = esc(x.a).replace(/(The answer is[^.]*\.)/, '<span class="ans">$1</span>');
+    return `<span class="q">Q: ${esc(x.q)}</span>\nA: <span class="rsn">${a}</span>`;
+  }).join('\n\n');
+}).catch(()=>{});
+
+fetch('/demos').then(r=>r.json()).then(d=>{
+  $('demos').innerHTML = d.problems.map(p=>`<button title="${esc(p)}">${esc(p)}</button>`).join('');
+  $('demos').querySelectorAll('button').forEach(btn=>{
+    btn.onclick=()=>{ $('q').value=btn.title; };
+  });
+  if(!$('q').value) $('q').value = d.problems[0];
+}).catch(()=>{});
+
+function resetPanels(q){
+  for(const tr of ['standard','cot']){
+    $('q-'+tr).textContent = q;
+    const o=$('out-'+tr); o.textContent='waiting…'; o.classList.add('waiting');
+    $('ans-'+tr).innerHTML=''; $('tag-'+tr).innerHTML='';
+  }
+  $('verdict').classList.remove('show');
+}
+
+const carets={};
+function appendChunk(tr, text){
+  const o=$('out-'+tr);
+  if(o.classList.contains('waiting')){ o.classList.remove('waiting'); o.textContent=''; }
+  // keep a caret at the end
+  if(carets[tr] && carets[tr].parentNode) carets[tr].remove();
+  o.appendChild(document.createTextNode(text));
+  const c=document.createElement('span'); c.className='caret'; o.appendChild(c); carets[tr]=c;
+  o.scrollTop=o.scrollHeight;
+}
+function stopCaret(tr){ if(carets[tr]&&carets[tr].parentNode) carets[tr].remove(); }
+
+function handle(e){
+  if(e.stage==='start'){
+    resetPanels(e.question);
+  }
+  else if(e.stage==='track_start'){
+    const o=$('out-'+e.track); o.textContent=''; o.classList.remove('waiting');
+  }
+  else if(e.stage==='chunk'){
+    appendChunk(e.track, e.text);
+  }
+  else if(e.stage==='track_answer'){
+    stopCaret(e.track);
+    const a = e.answer==null ? '—' : e.answer;
+    $('ans-'+e.track).innerHTML = `<span class="n">${esc(String(a))}</span>`;
+    $('tag-'+e.track).innerHTML = `<span class="tag meta">${e.elapsed}s · ${e.chars} chars</span>`;
+  }
+  else if(e.stage==='verdict'){
+    showVerdict(e);
+  }
+  else if(e.stage==='error'){
+    const o=$('out-'+(e.track||'cot')); o.classList.remove('waiting');
+    o.textContent = 'Error: '+e.message;
+    finish();
+  }
+  else if(e.stage==='complete'){
+    finish();
+  }
+}
+
+function showVerdict(e){
+  const v=$('verdict'); v.classList.add('show');
+  const gt = e.ground_truth;
+  const badge=(tr,ok)=>{
+    if(gt==null){ $('tag-'+tr).innerHTML=''; return; }
+    $('tag-'+tr).innerHTML = ok ? '<span class="tag ok">✓ correct</span>'
+                                : '<span class="tag no">✗ wrong</span>';
+  };
+  if(gt!=null){
+    badge('standard', e.standard_correct); badge('cot', e.cot_correct);
+    $('v-headline').textContent = (e.cot_correct && !e.standard_correct)
+      ? 'Chain-of-thought got it; standard prompting did not.'
+      : (e.cot_correct && e.standard_correct) ? 'Both reached the correct answer.'
+      : (!e.cot_correct && !e.standard_correct) ? 'Neither reached the correct answer this time.'
+      : 'Standard got it here; try a harder multi-step problem.';
+    $('v-gt').textContent = 'ground truth: '+gt;
+    $('v-cmp').innerHTML =
+      `<div>standard: <b>${esc(String(e.standard))}</b></div>`+
+      `<div>chain-of-thought: <b>${esc(String(e.cot))}</b></div>`;
+  } else {
+    $('v-headline').textContent = e.agree ? 'Both answers agree.' : 'The two prompts disagree.';
+    $('v-gt').textContent = '(no ground truth for a custom problem — compare the two)';
+    $('v-cmp').innerHTML =
+      `<div>standard: <b>${esc(String(e.standard))}</b></div>`+
+      `<div>chain-of-thought: <b>${esc(String(e.cot))}</b></div>`;
+  }
+}
+
+function finish(){ running=false; $('run').disabled=false; $('run').textContent='Run comparison';
+  if(es){es.close(); es=null;} ['standard','cot'].forEach(stopCaret); }
+
+function run(){
+  if(running) return;
+  const q=$('q').value.trim(); if(!q) return;
+  running=true; $('run').disabled=true; $('run').textContent='running…';
+  es=new EventSource('/ask?question='+encodeURIComponent(q));
+  es.onmessage=ev=>{ try{ handle(JSON.parse(ev.data)); }catch(err){ console.error(err); } };
+  es.onerror=()=>{ /* stream closes naturally on complete */ };
+}
+$('run').onclick=run;
+$('q').addEventListener('keydown',e=>{ if(e.key==='Enter') run(); });
+</script>
+</body>
+</html>
